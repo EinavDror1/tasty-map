@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>המפה הטעימה</title>
+<meta name="description" content="מפה של מקומות אוכל בארץ: מה לאכול, מאיפה הרעיון ודירוג.">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Secular+One&family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#1b1a19,#f2efe9);--muted:light-dark(#625d57,#aaa49b);--sea:light-dark(#7cc0e6,#0e2c43);--edge:light-dark(#cbbfae,#454b54);--pom:light-dark(#d4213a,#ff5266);--saf:light-dark(#e9a100,#ffc23d);--panel:light-dark(#ffffff,#1b1e23);--line:light-dark(#e6e0d6,#343840);--soft:light-dark(#f6f2ec,#24282e)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--sea);color:var(--ink);font:16px/1.5 Heebo,system-ui,sans-serif;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 10px) max(4vw,16px,env(safe-area-inset-right,0px)) 10px max(4vw,16px,env(safe-area-inset-left,0px));background:var(--bg);border-bottom:1px solid var(--line);z-index:3}
+h1{font:400 26px/1.05 'Secular One',Heebo,sans-serif;margin:0;flex:1;letter-spacing:-.01em}
+.count{font-size:14px;color:var(--muted);white-space:nowrap}
+.count b{color:var(--ink)}
+.acct{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 12px;font-size:14px;cursor:pointer;white-space:nowrap}
+#mapbox{position:relative;flex:1}
+#map{position:absolute;inset:0}
+.dock{position:absolute;left:0;right:0;bottom:0;display:flex;gap:10px;align-items:center;padding:12px max(4vw,16px) calc(env(safe-area-inset-bottom,0px) + 22px);z-index:2;pointer-events:none}
+.dock>*{pointer-events:auto}
+.seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px;flex:1;max-width:380px;box-shadow:0 2px 8px rgb(0 0 0/.12)}
+.seg button{flex:auto;border:0;background:none;padding:9px 10px;border-radius:999px;font-size:14px;cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:500}
+.fab{width:56px;height:56px;border-radius:50%;border:0;background:var(--pom);color:#fff;font-size:30px;cursor:pointer;flex:none;box-shadow:0 3px 10px rgb(0 0 0/.25)}
+.listbtn{height:48px;border-radius:999px;border:1px solid var(--line);background:var(--panel);padding:0 16px;cursor:pointer;flex:none;font-weight:500;box-shadow:0 2px 8px rgb(0 0 0/.12)}
+.note{position:absolute;top:12px;right:max(4vw,16px);left:max(4vw,16px);max-width:460px;margin-inline:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:15px;z-index:4;box-shadow:0 2px 10px rgb(0 0 0/.15)}
+#setup{position:absolute;inset:0;display:grid;place-items:center;padding:16px;z-index:5}
+#setup div{background:var(--panel);border-radius:16px;padding:20px;max-width:420px}
+#setup h2{font:400 22px/1.2 'Secular One',sans-serif;margin:0 0 8px}
+#cross{position:absolute;inset:0;pointer-events:none;z-index:2}
+#cross::before,#cross::after{content:"";position:absolute;left:50%;top:50%;background:var(--pom)}
+#cross::before{width:2px;height:40px;transform:translate(-50%,-50%)}
+#cross::after{width:40px;height:2px;transform:translate(-50%,-50%)}
+#pickbar{position:absolute;left:max(4vw,16px);right:max(4vw,16px);bottom:calc(env(safe-area-inset-bottom,0px) + 22px);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;gap:10px;align-items:center;z-index:4}
+#pickbar span{flex:1;font-size:15px}
+.pin{position:relative;width:32px;height:40px;cursor:pointer;filter:drop-shadow(0 2px 2px rgb(0 0 0/.3))}
+.pin svg{display:block;width:32px;height:40px}
+.pin b{position:absolute;top:6px;left:0;right:0;text-align:center;font:700 11px/1 Heebo,sans-serif;color:#3b2a00;direction:ltr}
+.pin i{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:2px;font:500 12px/1.2 Heebo,sans-serif;font-style:normal;color:#1b1a19;background:#fffdf8;padding:1px 6px;border-radius:6px;white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis}
+#scrim{position:fixed;inset:0;background:rgb(0 0 0/.3);z-index:5}
+#sheet{position:fixed;left:0;right:0;bottom:0;max-height:88%;overflow-y:auto;background:var(--bg);border-radius:20px 20px 0 0;z-index:6;padding:8px max(4vw,16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 24px) max(4vw,16px,env(safe-area-inset-left,0px));box-shadow:0 -4px 20px rgb(0 0 0/.15)}
+@media(min-width:760px){#sheet{left:auto;right:16px;bottom:16px;width:440px;border-radius:20px;max-height:calc(100% - 100px)}}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:4px auto 12px}
+.sh{display:flex;align-items:flex-start;gap:10px}
+.sh h2{font:400 28px/1.1 'Secular One',sans-serif;margin:0;flex:1;letter-spacing:-.01em}
+.x{width:40px;height:40px;border-radius:50%;border:0;background:var(--soft);font-size:20px;cursor:pointer;flex:none}
+.sub{color:var(--muted);margin:4px 0 14px;font-size:15px}
+.stars{display:flex;gap:2px;direction:ltr;justify-content:flex-end}
+.stars button,.stars span{border:0;background:none;font-size:32px;line-height:1;padding:2px;color:var(--line)}
+.stars button{cursor:pointer}
+.stars .on{color:var(--saf)}
+.eat{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--soft);border-radius:14px;padding:10px 14px;margin-bottom:14px;flex-wrap:wrap}
+.tog{display:flex;align-items:center;gap:10px;font-weight:500;cursor:pointer}
+.tog input{width:24px;height:24px;accent-color:var(--saf)}
+.fact{border-top:1px solid var(--line);padding:10px 0}
+.fact dt{font-size:13px;color:var(--muted)}
+.fact dd{margin:0;font-size:17px;overflow-wrap:anywhere;white-space:pre-line}
+.fact a{color:var(--pom)}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:10px 14px;cursor:pointer;text-decoration:none;color:var(--ink);font-weight:500;display:inline-flex;align-items:center;gap:6px;min-height:44px}
+.btn.pri{background:var(--pom);border-color:var(--pom);color:#fff}
+.btn.dark{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.btn.warn{color:var(--pom)}
+.btn:disabled{opacity:.5}
+label.f{display:block;margin-top:12px;font-size:14px;color:var(--muted)}
+.inp{display:block;width:100%;margin-top:4px;font-size:16px;padding:11px 12px;border:1px solid var(--edge);border-radius:12px;background:var(--panel)}
+textarea.inp{min-height:84px;resize:vertical}
+.box{background:var(--soft);border-radius:14px;padding:12px 14px;margin-top:4px}
+.box h3{margin:0 0 6px;font-size:16px}
+.box p{margin:6px 0 0;font-size:14px;color:var(--muted)}
+#acbox gmp-place-autocomplete{width:100%;color-scheme:light}
+.loc{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:15px}
+.ok{color:light-dark(#2f7d32,#7fd483)}
+.bad{color:var(--pom)}
+.msg{font-size:14px;margin-top:8px}
+.city{font:400 20px/1.2 'Secular One',sans-serif;margin:18px 0 4px;display:flex;justify-content:space-between}
+.city small{font:14px Heebo,sans-serif;color:var(--muted)}
+.item{display:flex;gap:10px;align-items:center;width:100%;text-align:start;border:0;border-top:1px solid var(--line);background:none;padding:10px 0;cursor:pointer}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;background:var(--pom)}
+.dot.e{background:var(--saf)}
+.item div{flex:1}
+.item small{display:block;color:var(--muted);font-size:14px}
+.st{color:var(--saf);white-space:nowrap;direction:ltr;font-size:15px}
+.chk{display:flex;gap:10px;align-items:flex-start;border-top:1px solid var(--line);padding:8px 0}
+.chk input{width:22px;height:22px;margin-top:3px;flex:none}
+.chk small{color:var(--muted)}
+.spin{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-3px}
+@keyframes sp{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+</style>
+<script src="config.js"></script>
+<script>
+window.CFG = window.APP_CONFIG || {};
+window.gm_authFailure = function(){ window.__gmFail = true; document.dispatchEvent(new Event('gmfail')); };
+if (CFG.googleMapsApiKey) {
+(g=>{var h,a,k,p="The Google Maps JavaScript API",c="google",l="importLibrary",q="__ib__",m=document,b=window;b=b[c]||(b[c]={});var d=b.maps||(b.maps={}),r=new Set,e=new URLSearchParams,u=()=>h||(h=new Promise(async(f,n)=>{await (a=m.createElement("script"));e.set("libraries",[...r]+"");for(k in g)e.set(k.replace(/[A-Z]/g,t=>"_"+t[0].toLowerCase()),g[k]);e.set("callback",c+".maps."+q);a.src=`https://maps.${c}apis.com/maps/api/js?`+e;d[q]=f;a.onerror=()=>h=n(Error(p+" could not load."));a.nonce=m.querySelector("script[nonce]")?.nonce||"";m.head.append(a)}));d[l]?console.warn(p+" only loads once. Ignoring:",g):d[l]=(f,...n)=>r.add(f)&&u().then(()=>d[l](f,...n))})({key:CFG.googleMapsApiKey,v:"weekly",language:"he",region:"IL"});
+}
+</script>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>המפה הטעימה</h1>
+    <div class="count" id="count"></div>
+    <button class="acct" id="acct" hidden></button>
+  </header>
+  <div id="mapbox">
+    <div id="map"></div>
+    <div id="note" class="note" hidden></div>
+    <div id="setup" hidden><div><h2>האתר עוד לא מוגדר</h2><p id="setupmsg">צריך למלא את הקובץ config.js לפי המדריך.</p></div></div>
+    <div id="cross" hidden></div>
+    <div id="pickbar" hidden>
+      <span>הזיזי את המפה כך שהצלב יהיה על המקום</span>
+      <button class="btn" data-a="pickcancel">ביטול</button>
+      <button class="btn pri" data-a="pickok">כאן</button>
+    </div>
+    <div class="dock" id="dock">
+      <div class="seg" id="seg">
+        <button data-f="all" aria-pressed="true">הכל</button>
+        <button data-f="todo" aria-pressed="false">רוצה לנסות</button>
+        <button data-f="done" aria-pressed="false">אכלתי</button>
+      </div>
+      <button class="listbtn" data-a="list">רשימה</button>
+      <button class="fab" data-a="add" aria-label="הוספת מקום" hidden>+</button>
+    </div>
+  </div>
+</div>
+<div id="scrim" hidden></div>
+<div id="sheet" hidden role="dialog"></div>
+
+<script>
+(()=>{
+  const fb=CFG.firebase||{};
+  const show=t=>{document.getElementById('setupmsg').textContent=t;document.getElementById('setup').hidden=false};
+  if(!CFG.googleMapsApiKey||!fb.apiKey||!fb.projectId){show('צריך למלא את מפתח Google Maps ואת פרטי Firebase בקובץ config.js, לפי המדריך.');return}
+  setTimeout(()=>{if(!window.__appStarted)show('האתר לא הצליח להיטען. בדקי את החיבור לאינטרנט ורענני.')},12000);
+})();
+</script>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,getRedirectResult,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import {getFirestore,collection,onSnapshot,addDoc,updateDoc,deleteDoc,doc,setDoc} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+const CFG=window.CFG;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl=u=>/^https:\/\//i.test(String(u||''))?String(u):'';
+const SRC={reel:'ריל באינסטגרם',tiktok:'טיקטוק',friend:'המלצה של חבר/ה',article:'כתבה / בלוג',other:'אחר'};
+const F=['id','displayName','formattedAddress','location','addressComponents','googleMapsURI'];
+const IL={north:33.45,south:29.45,west:34.2,east:35.95};
+
+let places=[],filter='all',isAdmin=false,user=null,map=null,Marker=null,Place=null,ACEl=null,markers=[],pick=false,draft=null,fitted=false,imp=[];
+
+function note(t,ms=4500){const n=$('note');n.textContent=t;n.hidden=false;clearTimeout(note.t);if(ms)note.t=setTimeout(()=>n.hidden=true,ms)}
+function setupMsg(t){$('setupmsg').textContent=t;$('setup').hidden=false}
+
+const fb=CFG.firebase||{};
+if(!CFG.googleMapsApiKey||!fb.apiKey||!fb.projectId)throw new Error('config');
+window.__appStarted=true;
+document.addEventListener('gmfail',()=>setupMsg('גוגל דחה את מפתח המפות. בדקי שהמפתח נכון, שהחיוב (Billing) פעיל, ושהכתובת של האתר מותרת בהגבלות המפתח.'));
+
+const app=initializeApp(fb);
+const auth=getAuth(app);
+const db=getFirestore(app);
+const col=collection(db,'places');
+
+/* ---------- map ---------- */
+async function initMap(){
+  try{
+    const core=await google.maps.importLibrary('core');
+    const {Map}=await google.maps.importLibrary('maps');
+    ({AdvancedMarkerElement:Marker}=await google.maps.importLibrary('marker'));
+    const pl=await google.maps.importLibrary('places');Place=pl.Place;ACEl=pl.PlaceAutocompleteElement;
+    const opts={center:{lat:31.6,lng:34.95},zoom:7,mapId:CFG.mapId||'DEMO_MAP_ID',gestureHandling:'greedy',disableDefaultUI:true,zoomControl:true,clickableIcons:true};
+    if(core.ColorScheme)opts.colorScheme=core.ColorScheme.FOLLOW_SYSTEM;
+    map=new Map($('map'),opts);
+    map.fitBounds(IL,0);
+    map.addListener('click',async e=>{
+      if(!e.placeId||pick)return;
+      e.stop();
+      if(!isAdmin)return;
+      try{const p=new Place({id:e.placeId});await p.fetchFields({fields:F});newFromPlace(p)}catch(err){note('לא הצלחתי לקרוא את המקום מגוגל')}
+    });
+    map.addListener('zoom_changed',()=>{const z=map.getZoom()>=14;if(z!==drawMarkers.labels){drawMarkers.labels=z;drawMarkers()}});
+    drawMarkers();
+  }catch(e){console.error(e);setupMsg('המפה של גוגל לא נטענה. בדקי את מפתח ה-API ואת החיבור לאינטרנט.')}
+}
+
+function visible(){return places.filter(p=>filter==='all'||(filter==='done'?p.eaten:!p.eaten))}
+function pinEl(p){
+  const el=document.createElement('div');el.className='pin';
+  const c=p.eaten?'#e9a100':'#d4213a';
+  el.innerHTML=`<svg viewBox="0 0 32 40"><path d="M16 39C13 31 3 25 3 15a13 13 0 0 1 26 0c0 10-10 16-13 24z" fill="${c}" stroke="#fffdf8" stroke-width="2"/>${p.eaten&&p.stars?'':'<circle cx="16" cy="15" r="5" fill="#fffdf8"/>'}</svg>`;
+  if(p.eaten&&p.stars){const b=document.createElement('b');b.textContent=p.stars+'★';el.append(b)}
+  if(drawMarkers.labels){const i=document.createElement('i');i.textContent=p.name;el.append(i)}
+  return el;
+}
+function drawMarkers(){
+  if(!map)return;
+  for(const m of markers)m.map=null;
+  markers=visible().map(p=>{
+    const m=new Marker({map,position:{lat:p.lat,lng:p.lng},content:pinEl(p),title:p.name,zIndex:p.eaten?1:2});
+    const h=()=>showPlace(p.id);
+    if('gmpClickable' in m){m.gmpClickable=true;m.addEventListener('gmp-click',h)}else m.addListener('click',h);
+    return m;
+  });
+  if(!fitted&&places.length){fitted=true;fitAll()}
+}
+function fitAll(){if(!map)return;if(!places.length){map.fitBounds(IL,0);return}const b=new google.maps.LatLngBounds();for(const p of places)b.extend({lat:p.lat,lng:p.lng});map.fitBounds(b,60);if(places.length===1)map.setZoom(15)}
+function focus(p){if(!map||!p)return;map.panTo({lat:p.lat,lng:p.lng});if(map.getZoom()<15)map.setZoom(15)}
+
+function refresh(){
+  drawMarkers();
+  const e=places.filter(p=>p.eaten).length;
+  $('count').innerHTML=places.length?`<b>${places.length}</b> מקומות · <b>${e}</b> אכלתי`:'';
+  if(!sheet.hidden&&sheet.dataset.view==='place')showPlace(sheet.dataset.id);
+}
+$('seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;filter=b.dataset.f;for(const x of $('seg').children)x.setAttribute('aria-pressed',x===b);drawMarkers()};
+
+/* ---------- auth ---------- */
+const provider=new GoogleAuthProvider();
+function acctBtn(){const b=$('acct');const show=!!user||location.hash==='#admin';b.hidden=!show;b.textContent=user?'יציאה':'כניסה'}
+$('acct').onclick=async()=>{
+  if(user){await signOut(auth);return}
+  try{await signInWithPopup(auth,provider)}
+  catch(e){if(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment')await signInWithRedirect(auth,provider);else if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')note('הכניסה נכשלה: '+(e.code||''))}
+};
+getRedirectResult(auth).catch(()=>{});
+window.addEventListener('hashchange',acctBtn);
+onAuthStateChanged(auth,async u=>{
+  user=u;isAdmin=false;
+  if(u){try{await setDoc(doc(db,'meta','owner'),{lastLogin:Date.now()});isAdmin=true}catch(e){note('את מחוברת, אבל רק בעלת המפה יכולה להוסיף ולערוך.')}}
+  document.querySelector('.fab').hidden=!isAdmin;
+  acctBtn();
+  if(!sheet.hidden&&sheet.dataset.view==='place')showPlace(sheet.dataset.id);
+});
+
+/* ---------- data ---------- */
+onSnapshot(col,s=>{places=s.docs.map(d=>({id:d.id,...d.data()})).filter(p=>isFinite(p.lat)&&isFinite(p.lng));refresh()},
+  e=>{console.error(e);note('טעינת המקומות נכשלה. בדקי את הגדרות Firestore.',0)});
+async function save(id,patch){try{await updateDoc(doc(db,'places',id),patch)}catch(e){note('השינוי לא נשמר');throw e}}
+
+/* ---------- sheet ---------- */
+const sheet=$('sheet'),scrim=$('scrim');
+function open(view,html,id=''){sheet.dataset.view=view;sheet.dataset.id=id;sheet.innerHTML='<div class="grab"></div>'+html;sheet.hidden=false;scrim.hidden=false}
+function close(){sheet.hidden=true;scrim.hidden=true;sheet.dataset.view=''}
+scrim.onclick=close;
+const get=id=>places.find(p=>p.id===id);
+const gmaps=p=>safeUrl(p.gmapsUrl)||('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent([p.name,p.address||p.city].filter(Boolean).join(' '))+(p.placeId?'&query_place_id='+encodeURIComponent(p.placeId):''));
+const waze=p=>`https://waze.com/ul?ll=${p.lat},${p.lng}&navigate=yes`;
+
+function showPlace(id,confirmDel){
+  const p=get(id);if(!p){close();return}
+  const srcU=safeUrl(p.srcUrl);
+  const stars=[1,2,3,4,5].map(n=>isAdmin?`<button data-s="${n}" class="${n<=(p.stars||0)?'on':''}" aria-label="${n} כוכבים">★</button>`:`<span class="${n<=(p.stars||0)?'on':''}">★</span>`).join('');
+  open('place',`<div class="sh"><h2>${esc(p.name)}</h2><button class="x" data-a="close" aria-label="סגירה">✕</button></div>
+  <p class="sub">${esc([p.address,p.city].filter(Boolean).join(' · '))}</p>
+  ${isAdmin?`<div class="eat"><label class="tog"><input type="checkbox" id="eaten" ${p.eaten?'checked':''}> אכלתי שם</label><div class="stars" id="stars">${stars}</div></div>`
+    :(p.eaten?`<div class="eat"><span class="tog">אכלתי שם</span><div class="stars" aria-label="${p.stars||0} כוכבים">${stars}</div></div>`:'')}
+  <dl style="margin:0">
+  ${p.dish?`<div class="fact"><dt>מה מומלץ לאכול</dt><dd>${esc(p.dish)}</dd></div>`:''}
+  ${(p.srcType||srcU)?`<div class="fact"><dt>מאיפה הרעיון</dt><dd>${esc(SRC[p.srcType]||'')}${srcU?` · <a href="${esc(srcU)}" target="_blank" rel="noopener">לפתוח את הקישור</a>`:''}</dd></div>`:''}
+  ${p.notes?`<div class="fact"><dt>הערות</dt><dd>${esc(p.notes)}</dd></div>`:''}
+  </dl>
+  <div class="acts"><a class="btn dark" href="${esc(gmaps(p))}" target="_blank" rel="noopener">גוגל מפות</a><a class="btn" href="${esc(waze(p))}" target="_blank" rel="noopener">Waze</a>
+  ${isAdmin?`<button class="btn" data-a="edit" data-id="${esc(p.id)}">עריכה</button>`+(confirmDel?`<button class="btn pri" data-a="delok" data-id="${esc(p.id)}">כן, למחוק</button><button class="btn" data-a="show" data-id="${esc(p.id)}">ביטול</button>`:`<button class="btn warn" data-a="del" data-id="${esc(p.id)}">מחיקה</button>`):''}</div>`,id);
+  if(isAdmin){
+    $('eaten').onchange=e=>save(id,e.target.checked?{eaten:true}:{eaten:false,stars:0}).catch(()=>{});
+    $('stars').onclick=e=>{const b=e.target.closest('button');if(!b)return;const n=+b.dataset.s;save(id,{stars:n===p.stars?0:n,eaten:true}).catch(()=>{})};
+  }
+}
+
+function showList(){
+  const v=visible();const by={};for(const p of v)(by[p.city||'בלי עיר']??=[]).push(p);
+  const cities=Object.keys(by).sort((a,b)=>by[b].length-by[a].length||a.localeCompare(b,'he'));
+  open('list',`<div class="sh"><h2>הרשימה</h2><button class="x" data-a="close" aria-label="סגירה">✕</button></div>
+  <input class="inp" id="q" placeholder="חיפוש לפי שם, עיר או מנה" style="margin-top:10px">
+  <div id="lst">${cities.map(c=>`<div class="city">${esc(c)}<small>${by[c].length}</small></div>`+by[c].map(p=>`<button class="item" data-a="go" data-id="${esc(p.id)}" data-t="${esc((p.name+' '+(p.city||'')+' '+(p.dish||'')).toLowerCase())}"><span class="dot ${p.eaten?'e':''}"></span><div>${esc(p.name)}<small>${esc(p.dish||SRC[p.srcType]||'')}</small></div>${p.stars?`<span class="st">${'★'.repeat(p.stars)}</span>`:''}</button>`).join('')).join('')||'<p class="sub">אין מקומות בסינון הזה.</p>'}</div>
+  <div class="acts"><button class="btn" data-a="share">שיתוף המפה</button>${isAdmin?'<button class="btn" data-a="import">ייבוא רשימה מהטלפון</button>':''}</div>`);
+  $('q').oninput=e=>{const q=e.target.value.trim().toLowerCase();for(const el of $('lst').querySelectorAll('.item'))el.hidden=!!q&&!el.dataset.t.includes(q)};
+}
+
+/* ---------- add / edit ---------- */
+function cityOf(pl){const cs=pl.addressComponents||[];const f=t=>cs.find(c=>(c.types||[]).includes(t));const c=f('locality')||f('postal_town')||f('administrative_area_level_2');return c?(c.longText||c.long_name||''):''}
+function placeData(pl){return{name:pl.displayName||'',address:(pl.formattedAddress||'').replace(/,?\s*ישראל$/,''),city:cityOf(pl),lat:pl.location.lat(),lng:pl.location.lng(),placeId:pl.id||'',gmapsUrl:pl.googleMapsURI||''}}
+function blank(){return{name:'',city:'',address:'',dish:'',srcType:'reel',srcUrl:'',notes:'',eaten:false,stars:0,lat:null,lng:null,placeId:'',gmapsUrl:''}}
+function newFromPlace(pl){
+  const d=placeData(pl);
+  const dup=places.find(p=>p.placeId&&p.placeId===d.placeId);
+  if(dup){showPlace(dup.id);note('המקום הזה כבר במפה');return}
+  draft={...blank(),...d};showForm();focus(draft);
+}
+function showForm(id){
+  if(id)draft={...blank(),...get(id)};else if(!draft)draft=blank();
+  const d=draft,hasLoc=d.lat!=null;
+  open('form',`<div class="sh"><h2>${d.id?'עריכת מקום':'מקום חדש'}</h2><button class="x" data-a="close" aria-label="סגירה">✕</button></div>
+  <div class="box"><h3>${d.id?'החלפת המקום בגוגל':'חיפוש בגוגל'}</h3><div id="acbox"></div><p>אפשר גם ללחוץ על מסעדה במפה עצמה.</p></div>
+  <form id="pf">
+  <label class="f">שם המקום *<input class="inp" id="f_name" required value="${esc(d.name)}"></label>
+  <label class="f">עיר *<input class="inp" id="f_city" required value="${esc(d.city)}" list="cl"></label>
+  <datalist id="cl">${[...new Set(places.map(p=>p.city).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
+  <label class="f">כתובת<input class="inp" id="f_addr" value="${esc(d.address)}"></label>
+  <div class="loc">${hasLoc?(d.placeId?'<span class="ok">המיקום מגוגל</span>':'<span class="ok">יש מיקום</span>'):'<span class="bad">עדיין אין מיקום</span>'}<button type="button" class="btn" data-a="pick">${hasLoc?'תיקון על המפה':'סימון על המפה'}</button></div>
+  <label class="f">מה מומלץ לאכול<input class="inp" id="f_dish" value="${esc(d.dish)}" placeholder="למשל: חומוס מסבחה"></label>
+  <label class="f">מאיפה הרעיון<select class="inp" id="f_src">${Object.entries(SRC).map(([k,v])=>`<option value="${k}" ${d.srcType===k?'selected':''}>${v}</option>`).join('')}</select></label>
+  <label class="f">קישור לריל / לפוסט<input class="inp" id="f_url" type="url" dir="ltr" value="${esc(d.srcUrl)}" placeholder="https://www.instagram.com/reel/…"></label>
+  <label class="f">הערות<textarea class="inp" id="f_notes">${esc(d.notes)}</textarea></label>
+  <div class="msg bad" id="ferr"></div>
+  <div class="acts"><button class="btn pri" type="submit" id="fsave">שמירה</button>${d.id?`<button type="button" class="btn" data-a="show" data-id="${esc(d.id)}">ביטול</button>`:''}</div></form>`,d.id||'');
+  if(ACEl){
+    try{
+      const ac=new ACEl({includedRegionCodes:['il']});
+      $('acbox').append(ac);
+      const onSel=async ev=>{try{const pl=ev.placePrediction?ev.placePrediction.toPlace():ev.place;await pl.fetchFields({fields:F});sync();const k={dish:draft.dish,srcType:draft.srcType,srcUrl:draft.srcUrl,notes:draft.notes,id:draft.id,eaten:draft.eaten,stars:draft.stars};draft={...blank(),...placeData(pl),...k};showForm();focus(draft)}catch(e){note('לא הצלחתי לקרוא את המקום מגוגל')}};
+      ac.addEventListener('gmp-select',onSel);ac.addEventListener('gmp-placeselect',onSel);
+    }catch(e){$('acbox').textContent='החיפוש של גוגל לא זמין. בדקי ש-Places API (New) מופעל.'}
+  }
+  const sync=()=>{draft.name=$('f_name').value.trim();draft.city=$('f_city').value.trim();draft.address=$('f_addr').value.trim();draft.dish=$('f_dish').value.trim();draft.srcType=$('f_src').value;draft.srcUrl=$('f_url').value.trim();draft.notes=$('f_notes').value.trim()};
+  $('pf').oninput=sync;
+  $('pf').onsubmit=async e=>{e.preventDefault();sync();
+    if(draft.lat==null){$('ferr').textContent='צריך מיקום: חפשי בגוגל למעלה או סמני על המפה.';return}
+    if(draft.srcUrl&&!safeUrl(draft.srcUrl)){$('ferr').textContent='הקישור צריך להתחיל ב-https://';return}
+    $('fsave').disabled=true;
+    const {id,...data}=draft;
+    try{
+      if(id){await updateDoc(doc(db,'places',id),data);draft=null;showPlace(id)}
+      else{data.createdAt=Date.now();const r=await addDoc(col,data);draft=null;places.some(p=>p.id===r.id)||places.push({id:r.id,...data});refresh();showPlace(r.id);focus(get(r.id))}
+    }catch(err){$('fsave').disabled=false;$('ferr').textContent=err.code==='permission-denied'?'אין הרשאה לשמור. צריך להיכנס עם החשבון של בעלת המפה.':'השמירה נכשלה, נסי שוב.'}
+  };
+}
+
+/* ---------- pick on map ---------- */
+function startPick(){pick=true;close();$('cross').hidden=false;$('pickbar').hidden=false;$('dock').hidden=true;if(draft.lat!=null)focus(draft)}
+function endPick(ok){if(ok&&map){const c=map.getCenter();draft.lat=+c.lat().toFixed(6);draft.lng=+c.lng().toFixed(6)}pick=false;$('cross').hidden=true;$('pickbar').hidden=true;$('dock').hidden=false;showForm()}
+
+/* ---------- import ---------- */
+function parseList(t){
+  const BUL=/^([-–•*·▪◦]|\d+[.)]|\[.?\]|☐|✅|✔️?)\s*/u;
+  const out=[];let city='';
+  for(const block of t.split(/\n\s*\n/)){
+    const lines=block.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+    lines.forEach((line,i)=>{
+      const bullet=BUL.test(line);const clean=line.replace(BUL,'').trim();
+      const next=lines[i+1];
+      const isCity=!bullet&&(/[:：]$/.test(clean)||(next&&BUL.test(next))||(i===0&&lines.length>1&&!lines.slice(1).some(l=>BUL.test(l))&&clean.split(/\s+/).length<=3&&!/\s[-–]\s/.test(clean)));
+      if(isCity){city=clean.replace(/[:：]$/,'').trim();return}
+      const m=clean.split(/\s+[-–]\s+|\s*[:]\s+/);
+      if(m[0].trim())out.push({name:m[0].trim(),dish:m.slice(1).join(', ').trim(),city});
+    });
+  }
+  return out;
+}
+function showImport(){open('import',`<div class="sh"><h2>ייבוא רשימה</h2><button class="x" data-a="close" aria-label="סגירה">✕</button></div>
+  <p class="sub">הדביקי את הרשימה מהפתקים. שם עיר בשורה משלה, ומתחתיה המקומות. אם יש מנה מומלצת, כתבי אותה אחרי מקף.</p>
+  <textarea class="inp" id="imptext" style="min-height:180px" placeholder="תל אביב&#10;- צפרירים - סביח&#10;- הקוסם&#10;&#10;חיפה&#10;- חומוס אבו שאדי"></textarea>
+  <div class="acts"><button class="btn dark" data-a="parse">חיפוש המקומות בגוגל</button></div><div id="impres"></div>`)}
+async function doParse(b){
+  const items=parseList($('imptext').value);const out=$('impres');
+  if(!items.length){out.innerHTML='<p class="msg bad">לא מצאתי מקומות ברשימה.</p>';return}
+  b.disabled=true;imp=[];
+  for(let i=0;i<items.length;i++){
+    out.innerHTML=`<p class="msg"><span class="spin"></span> מחפשת בגוגל ${i+1} מתוך ${items.length}…</p>`;
+    const it=items[i];
+    try{const {places:r}=await Place.searchByText({textQuery:[it.name,it.city].filter(Boolean).join(' '),fields:F,language:'he',region:'il',maxResultCount:1,locationRestriction:IL});
+      const pl=r&&r[0];imp.push(pl?{...placeData(pl),dish:it.dish,listName:it.name,listCity:it.city}:{miss:true,listName:it.name,listCity:it.city,dish:it.dish})}
+    catch(e){imp.push({miss:true,listName:it.name,listCity:it.city,dish:it.dish})}
+  }
+  b.disabled=false;
+  const found=imp.filter(x=>!x.miss).length;
+  out.innerHTML=`<p class="msg">נמצאו ${found} מתוך ${imp.length}. בדקי שגוגל מצא את המקום הנכון:</p>`+imp.map((p,i)=>p.miss
+    ?`<div class="chk"><input type="checkbox" disabled><span><b>${esc(p.listName)}</b> <small class="bad">· לא נמצא, אפשר להוסיף ידנית</small></span></div>`
+    :`<label class="chk"><input type="checkbox" data-i="${i}" ${places.some(x=>x.placeId===p.placeId)?'':'checked'}><span><b>${esc(p.name)}</b>${p.name!==p.listName?` <small>(ברשימה: ${esc(p.listName)})</small>`:''}<br><small>${esc(p.address)}${p.dish?' · '+esc(p.dish):''}${places.some(x=>x.placeId===p.placeId)?' · כבר במפה':''}</small></span></label>`).join('')+(found?'<div class="acts"><button class="btn pri" data-a="impsave">הוספה למפה</button></div>':'');
+}
+async function doImpSave(b){
+  b.disabled=true;const sel=[...$('impres').querySelectorAll('input[data-i]')].filter(x=>x.checked).map(x=>imp[+x.dataset.i]);
+  let n=0;
+  for(const p of sel){const {listName,listCity,...d}=p;try{await addDoc(col,{...blank(),...d,city:d.city||listCity||'',srcType:'other',createdAt:Date.now()});n++;b.textContent=`נוסף ${n} מתוך ${sel.length}`}catch(e){if(e.code==='permission-denied'){note('אין הרשאה לשמור');break}}}
+  close();fitted=false;setTimeout(fitAll,300);note(`נוספו ${n} מקומות למפה`);
+}
+
+async function share(){
+  const url=location.href.split('#')[0];
+  try{if(navigator.share){await navigator.share({title:'המפה הטעימה',url});return}}catch(e){if(e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(url);note('הקישור הועתק')}catch(e){note(url,0)}
+}
+
+/* ---------- clicks ---------- */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;
+  if(a==='close')close();
+  else if(a==='add'){draft=null;showForm()}
+  else if(a==='list')showList();
+  else if(a==='import')showImport();
+  else if(a==='show'){draft=null;showPlace(id)}
+  else if(a==='edit')showForm(id);
+  else if(a==='del')showPlace(id,true);
+  else if(a==='delok'){deleteDoc(doc(db,'places',id)).catch(()=>note('המחיקה נכשלה'));close()}
+  else if(a==='go'){showPlace(id);focus(get(id))}
+  else if(a==='pick')startPick();
+  else if(a==='pickok')endPick(true);
+  else if(a==='pickcancel')endPick(false);
+  else if(a==='parse')doParse(b);
+  else if(a==='impsave')doImpSave(b);
+  else if(a==='share')share();
+});
+
+acctBtn();
+initMap();
+</script>
+</body>
+</html>
