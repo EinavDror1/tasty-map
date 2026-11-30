@@ -308,7 +308,7 @@ function showForm(id){
   if(id)draft={...blank(),...get(id)};else if(!draft)draft=blank();
   const d=draft,hasLoc=d.lat!=null;
   open('form',`<div class="sh"><h2>${d.id?'עריכת מקום':'מקום חדש'}</h2><button class="x" data-a="close" aria-label="סגירה">✕</button></div>
-  <div class="box"><h3>${d.id?'החלפת המקום בגוגל':'חיפוש בגוגל'}</h3><input class="inp" id="gq" type="search" placeholder="שם המקום, אפשר גם עם העיר" autocomplete="off" enterkeyhint="search"><div id="gres"></div><p>אפשר גם ללחוץ על מסעדה במפה עצמה.</p></div>
+  <div class="box"><h3>${d.id?'החלפת המקום בגוגל':'חיפוש בגוגל'}</h3><input class="inp" id="gq" type="search" placeholder="שם המקום, אפשר גם עם העיר" autocomplete="off" enterkeyhint="search"><div id="gres"></div><p>אפשר גם ללחוץ על מסעדה במפה עצמה. (גרסה 3)</p></div>
   <form id="pf">
   <label class="f">שם המקום *<input class="inp" id="f_name" required value="${esc(d.name)}"></label>
   <label class="f">עיר *<input class="inp" id="f_city" required value="${esc(d.city)}" list="cl"></label>
@@ -335,8 +335,13 @@ function showForm(id){
     gres.onclick=e=>{const b=e.target.closest('[data-gi]');if(b)pickPl(gres._l[+b.dataset.gi].get())};
     const textSearch=async(q,my)=>{const {places:r}=await Place.searchByText({textQuery:q,fields:F,language:'he',region:'il',maxResultCount:6,locationRestriction:IL});
       if(my!==seq)return;renderRes((r||[]).map(pl=>({main:pl.displayName||'',sec:(pl.formattedAddress||'').replace(/,?\s*ישראל$/,''),get:()=>pl})))};
-    const fail=e=>{console.error(e);gres.innerHTML='<p class="msg bad">החיפוש של גוגל נכשל. בדקי ש-Places API (New) מופעל ומותר במפתח.</p>'};
-    const suggest=async q=>{const my=++seq;
+    const fail=e=>{console.error(e);const m=String((e&&(e.message||e.code))||e||'');
+      const hint=/not (been used|activated|enabled)|SERVICE_DISABLED|disabled/i.test(m)?'צריך להפעיל את Places API (New) ב-Google Cloud.'
+        :/referer|referrer|REFERRER/i.test(m)?'כתובת האתר לא מותרת בהגבלות המפתח (Websites).'
+        :/API_KEY_SERVICE_BLOCKED|blocked|PERMISSION_DENIED|not authorized/i.test(m)?'המפתח לא מורשה ל-Places API (New). בדקי את ה-API restrictions של המפתח.'
+        :/billing/i.test(m)?'החיוב (Billing) לא פעיל בפרויקט.':'';
+      gres.innerHTML=`<p class="msg bad">החיפוש של גוגל נכשל. ${esc(hint)}</p><p class="msg" style="direction:ltr;text-align:left;color:var(--muted);font-size:12px;overflow-wrap:anywhere">${esc(m.slice(0,300))}</p>`};
+    const suggest=async q=>{const my=++seq;gres.innerHTML='<p class="msg"><span class="spin"></span> מחפשת…</p>';
       try{
         if(!ACS)return await textSearch(q,my);
         tok=tok||(ACTok?new ACTok():undefined);
