@@ -79,7 +79,10 @@ textarea.inp{min-height:84px;resize:vertical}
 .box{background:var(--soft);border-radius:14px;padding:12px 14px;margin-top:4px}
 .box h3{margin:0 0 6px;font-size:16px}
 .box p{margin:6px 0 0;font-size:14px;color:var(--muted)}
-#acbox gmp-place-autocomplete{width:100%;color-scheme:light}
+.res{display:block;width:100%;text-align:start;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:10px 12px;margin-top:8px;cursor:pointer}
+.res b{display:block;font-weight:500}
+.res small{color:var(--muted);font-size:14px}
+.res:active{background:var(--soft)}
 .loc{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:15px}
 .ok{color:light-dark(#2f7d32,#7fd483)}
 .bad{color:var(--pom)}
@@ -160,7 +163,7 @@ const SRC={reel:'ריל באינסטגרם',tiktok:'טיקטוק',friend:'המל
 const F=['id','displayName','formattedAddress','location','addressComponents','googleMapsURI'];
 const IL={north:33.45,south:29.45,west:34.2,east:35.95};
 
-let places=[],filter='all',isAdmin=false,user=null,map=null,Marker=null,Place=null,ACEl=null,markers=[],pick=false,draft=null,fitted=false,imp=[];
+let places=[],filter='all',isAdmin=false,user=null,map=null,Marker=null,Place=null,ACS=null,ACTok=null,markers=[],pick=false,draft=null,fitted=false,imp=[];
 
 function note(t,ms=4500){const n=$('note');n.textContent=t;n.hidden=false;clearTimeout(note.t);if(ms)note.t=setTimeout(()=>n.hidden=true,ms)}
 function setupMsg(t){$('setupmsg').textContent=t;$('setup').hidden=false}
@@ -181,7 +184,7 @@ async function initMap(){
     const core=await google.maps.importLibrary('core');
     const {Map}=await google.maps.importLibrary('maps');
     ({AdvancedMarkerElement:Marker}=await google.maps.importLibrary('marker'));
-    const pl=await google.maps.importLibrary('places');Place=pl.Place;ACEl=pl.PlaceAutocompleteElement;
+    const pl=await google.maps.importLibrary('places');Place=pl.Place;ACS=pl.AutocompleteSuggestion||null;ACTok=pl.AutocompleteSessionToken||null;
     const opts={center:{lat:31.6,lng:34.95},zoom:7,mapId:CFG.mapId||'DEMO_MAP_ID',gestureHandling:'greedy',disableDefaultUI:true,zoomControl:true,clickableIcons:true};
     if(core.ColorScheme)opts.colorScheme=core.ColorScheme.FOLLOW_SYSTEM;
     map=new Map($('map'),opts);
@@ -305,7 +308,7 @@ function showForm(id){
   if(id)draft={...blank(),...get(id)};else if(!draft)draft=blank();
   const d=draft,hasLoc=d.lat!=null;
   open('form',`<div class="sh"><h2>${d.id?'עריכת מקום':'מקום חדש'}</h2><button class="x" data-a="close" aria-label="סגירה">✕</button></div>
-  <div class="box"><h3>${d.id?'החלפת המקום בגוגל':'חיפוש בגוגל'}</h3><div id="acbox"></div><p>אפשר גם ללחוץ על מסעדה במפה עצמה.</p></div>
+  <div class="box"><h3>${d.id?'החלפת המקום בגוגל':'חיפוש בגוגל'}</h3><input class="inp" id="gq" type="search" placeholder="שם המקום, אפשר גם עם העיר" autocomplete="off" enterkeyhint="search"><div id="gres"></div><p>אפשר גם ללחוץ על מסעדה במפה עצמה.</p></div>
   <form id="pf">
   <label class="f">שם המקום *<input class="inp" id="f_name" required value="${esc(d.name)}"></label>
   <label class="f">עיר *<input class="inp" id="f_city" required value="${esc(d.city)}" list="cl"></label>
@@ -318,13 +321,31 @@ function showForm(id){
   <label class="f">הערות<textarea class="inp" id="f_notes">${esc(d.notes)}</textarea></label>
   <div class="msg bad" id="ferr"></div>
   <div class="acts"><button class="btn pri" type="submit" id="fsave">שמירה</button>${d.id?`<button type="button" class="btn" data-a="show" data-id="${esc(d.id)}">ביטול</button>`:''}</div></form>`,d.id||'');
-  if(ACEl){
-    try{
-      const ac=new ACEl({includedRegionCodes:['il']});
-      $('acbox').append(ac);
-      const onSel=async ev=>{try{const pl=ev.placePrediction?ev.placePrediction.toPlace():ev.place;await pl.fetchFields({fields:F});sync();const k={dish:draft.dish,srcType:draft.srcType,srcUrl:draft.srcUrl,notes:draft.notes,id:draft.id,eaten:draft.eaten,stars:draft.stars};draft={...blank(),...placeData(pl),...k};showForm();focus(draft)}catch(e){note('לא הצלחתי לקרוא את המקום מגוגל')}};
-      ac.addEventListener('gmp-select',onSel);ac.addEventListener('gmp-placeselect',onSel);
-    }catch(e){$('acbox').textContent='החיפוש של גוגל לא זמין. בדקי ש-Places API (New) מופעל.'}
+  {
+    let tok=null,timer=0,seq=0;
+    const gq=$('gq'),gres=$('gres');
+    const pickPl=async pl=>{gres.innerHTML='<p class="msg"><span class="spin"></span> טוענת…</p>';
+      try{await pl.fetchFields({fields:F});sync();const k={dish:draft.dish,srcType:draft.srcType,srcUrl:draft.srcUrl,notes:draft.notes,id:draft.id,eaten:draft.eaten,stars:draft.stars};
+        draft={...blank(),...placeData(pl),...k};
+        const dup=!draft.id&&places.find(p=>p.placeId&&p.placeId===draft.placeId);
+        if(dup){draft=null;showPlace(dup.id);focus(dup);note('המקום הזה כבר במפה');return}
+        showForm();focus(draft)}
+      catch(e){console.error(e);gres.innerHTML='<p class="msg bad">לא הצלחתי לקרוא את המקום מגוגל.</p>'}};
+    const renderRes=list=>{gres._l=list;gres.innerHTML=list.length?list.map((r,i)=>`<button type="button" class="res" data-gi="${i}"><b>${esc(r.main)}</b><small>${esc(r.sec)}</small></button>`).join(''):'<p class="msg">לא נמצאו תוצאות. נסי להוסיף את העיר.</p>'};
+    gres.onclick=e=>{const b=e.target.closest('[data-gi]');if(b)pickPl(gres._l[+b.dataset.gi].get())};
+    const textSearch=async(q,my)=>{const {places:r}=await Place.searchByText({textQuery:q,fields:F,language:'he',region:'il',maxResultCount:6,locationRestriction:IL});
+      if(my!==seq)return;renderRes((r||[]).map(pl=>({main:pl.displayName||'',sec:(pl.formattedAddress||'').replace(/,?\s*ישראל$/,''),get:()=>pl})))};
+    const fail=e=>{console.error(e);gres.innerHTML='<p class="msg bad">החיפוש של גוגל נכשל. בדקי ש-Places API (New) מופעל ומותר במפתח.</p>'};
+    const suggest=async q=>{const my=++seq;
+      try{
+        if(!ACS)return await textSearch(q,my);
+        tok=tok||(ACTok?new ACTok():undefined);
+        const {suggestions}=await ACS.fetchAutocompleteSuggestions({input:q,sessionToken:tok,includedRegionCodes:['il'],language:'he',region:'il'});
+        if(my!==seq)return;
+        renderRes((suggestions||[]).filter(x=>x.placePrediction).map(x=>{const p=x.placePrediction;return{main:(p.mainText&&p.mainText.text)||(p.text&&p.text.text)||'',sec:(p.secondaryText&&p.secondaryText.text||'').replace(/,?\s*ישראל$/,''),get:()=>p.toPlace()}}));
+      }catch(e){try{await textSearch(q,my)}catch(e2){if(my===seq)fail(e2)}}};
+    gq.oninput=()=>{clearTimeout(timer);const q=gq.value.trim();if(q.length<2){seq++;gres.innerHTML='';return}timer=setTimeout(()=>suggest(q),250)};
+    gq.onkeydown=e=>{if(e.key!=='Enter')return;e.preventDefault();clearTimeout(timer);const q=gq.value.trim();if(!q)return;const my=++seq;gres.innerHTML='<p class="msg"><span class="spin"></span> מחפשת…</p>';textSearch(q,my).catch(fail)};
   }
   const sync=()=>{draft.name=$('f_name').value.trim();draft.city=$('f_city').value.trim();draft.address=$('f_addr').value.trim();draft.dish=$('f_dish').value.trim();draft.srcType=$('f_src').value;draft.srcUrl=$('f_url').value.trim();draft.notes=$('f_notes').value.trim()};
   $('pf').oninput=sync;
