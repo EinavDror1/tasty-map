@@ -233,7 +233,7 @@ $('seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;filter=b.da
 
 /* ---------- auth ---------- */
 const provider=new GoogleAuthProvider();
-function acctBtn(){const b=$('acct');const show=!!user||location.hash==='#admin';b.hidden=!show;b.textContent=user?'יציאה':'כניסה'}
+function acctBtn(){const b=$('acct');const standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;const show=!!user||location.hash==='#admin'||standalone;b.hidden=!show;b.textContent=user?'יציאה':'כניסה'}
 $('acct').onclick=async()=>{
   if(user){await signOut(auth);return}
   try{await signInWithPopup(auth,provider)}
@@ -308,7 +308,7 @@ function showForm(id){
   if(id)draft={...blank(),...get(id)};else if(!draft)draft=blank();
   const d=draft,hasLoc=d.lat!=null;
   open('form',`<div class="sh"><h2>${d.id?'עריכת מקום':'מקום חדש'}</h2><button class="x" data-a="close" aria-label="סגירה">✕</button></div>
-  <div class="box"><h3>${d.id?'החלפת המקום בגוגל':'חיפוש בגוגל'}</h3><input class="inp" id="gq" type="search" placeholder="שם המקום, אפשר גם עם העיר" autocomplete="off" enterkeyhint="search"><div id="gres"></div><p>אפשר גם ללחוץ על מסעדה במפה עצמה. (גרסה 3)</p></div>
+  <div class="box"><h3>${d.id?'החלפת המקום בגוגל':'חיפוש בגוגל'}</h3><input class="inp" id="gq" type="search" placeholder="שם המקום, אפשר גם עם העיר" autocomplete="off" enterkeyhint="search"><div id="gres"></div><p>אפשר גם ללחוץ על מסעדה במפה עצמה. (גרסה 4)</p></div>
   <form id="pf">
   <label class="f">שם המקום *<input class="inp" id="f_name" required value="${esc(d.name)}"></label>
   <label class="f">עיר *<input class="inp" id="f_city" required value="${esc(d.city)}" list="cl"></label>
