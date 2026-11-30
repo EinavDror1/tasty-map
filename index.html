@@ -21,7 +21,7 @@ body{background:var(--sea);color:var(--ink);font:16px/1.5 Heebo,system-ui,sans-s
 button,input,select,textarea{font:inherit;color:inherit}
 #app{position:fixed;inset:0;display:flex;flex-direction:column}
 header{display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 10px) max(4vw,16px,env(safe-area-inset-right,0px)) 10px max(4vw,16px,env(safe-area-inset-left,0px));background:var(--bg);border-bottom:1px solid var(--line);z-index:3}
-h1{font:400 26px/1.05 'Secular One',Heebo,sans-serif;margin:0;flex:1;letter-spacing:-.01em}
+h1{font:400 clamp(20px,6vw,26px)/1.05 'Secular One',Heebo,sans-serif;margin:0;flex:1;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .count{font-size:14px;color:var(--muted);white-space:nowrap}
 .count b{color:var(--ink)}
 .acct{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 12px;font-size:14px;cursor:pointer;white-space:nowrap}
@@ -34,6 +34,11 @@ h1{font:400 26px/1.05 'Secular One',Heebo,sans-serif;margin:0;flex:1;letter-spac
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:500}
 .fab{width:56px;height:56px;border-radius:50%;border:0;background:var(--pom);color:#fff;font-size:30px;cursor:pointer;flex:none;box-shadow:0 3px 10px rgb(0 0 0/.25)}
 .listbtn{height:48px;border-radius:999px;border:1px solid var(--line);background:var(--panel);padding:0 16px;cursor:pointer;flex:none;font-weight:500;box-shadow:0 2px 8px rgb(0 0 0/.12)}
+.locbtn{position:absolute;top:12px;left:max(4vw,16px);z-index:2;width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--ink);display:grid;place-items:center;cursor:pointer;box-shadow:0 2px 8px rgb(0 0 0/.15)}
+.locbtn svg{width:24px;height:24px}
+.locbtn.on{color:#1a73e8}
+.locbtn.wait svg{animation:sp 1.2s linear infinite}
+.me{width:20px;height:20px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 1px rgb(0 0 0/.15),0 1px 5px rgb(0 0 0/.35)}
 .note{position:absolute;top:12px;right:max(4vw,16px);left:max(4vw,16px);max-width:460px;margin-inline:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:15px;z-index:4;box-shadow:0 2px 10px rgb(0 0 0/.15)}
 #setup{position:absolute;inset:0;display:grid;place-items:center;padding:16px;z-index:5}
 #setup div{background:var(--panel);border-radius:16px;padding:20px;max-width:420px}
@@ -120,6 +125,7 @@ if (CFG.googleMapsApiKey) {
   </header>
   <div id="mapbox">
     <div id="map"></div>
+    <button class="locbtn" id="locbtn" aria-label="המיקום שלי" title="המיקום שלי"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
     <div id="note" class="note" hidden></div>
     <div id="setup" hidden><div><h2>האתר עוד לא מוגדר</h2><p id="setupmsg">צריך למלא את הקובץ config.js לפי המדריך.</p></div></div>
     <div id="cross" hidden></div>
@@ -221,6 +227,35 @@ function drawMarkers(){
   if(!fitted&&places.length){fitted=true;fitAll()}
 }
 function fitAll(){if(!map)return;if(!places.length){map.fitBounds(IL,0);return}const b=new google.maps.LatLngBounds();for(const p of places)b.extend({lat:p.lat,lng:p.lng});map.fitBounds(b,60);if(places.length===1)map.setZoom(15)}
+/* ---------- my location ---------- */
+let myPos=null,meMarker=null,meCircle=null,watchId=null,centerNext=false;
+function km(p){if(!myPos)return null;const R=6371,r=x=>x*Math.PI/180;const dLa=r(p.lat-myPos.lat),dLo=r(p.lng-myPos.lng);const a=Math.sin(dLa/2)**2+Math.cos(r(myPos.lat))*Math.cos(r(p.lat))*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(a))}
+function distTxt(p){const d=km(p);if(d==null)return'';if(d<1)return Math.max(50,Math.round(d*1000/50)*50)+' מ׳ ממך';return(d<10?d.toFixed(1):Math.round(d))+' ק״מ ממך'}
+function locate(){
+  if(!navigator.geolocation){note('הדפדפן לא תומך באיתור מיקום');return}
+  if(myPos&&map){map.panTo(myPos);if(map.getZoom()<14)map.setZoom(14)}else centerNext=true;
+  if(watchId===null){$('locbtn').classList.add('wait');watchId=navigator.geolocation.watchPosition(onPos,onPosErr,{enableHighAccuracy:true,maximumAge:15000,timeout:20000})}
+}
+function onPos(pos){
+  const first=!myPos;myPos={lat:pos.coords.latitude,lng:pos.coords.longitude};const acc=Math.min(pos.coords.accuracy||0,2000);
+  const b=$('locbtn');b.classList.remove('wait');b.classList.add('on');
+  if(!map)return;
+  if(!meMarker){const el=document.createElement('div');el.className='me';meMarker=new Marker({map,position:myPos,content:el,zIndex:9999,title:'את כאן'});
+    meCircle=new google.maps.Circle({map,center:myPos,radius:acc,strokeOpacity:0,fillColor:'#1a73e8',fillOpacity:.12,clickable:false})}
+  else{meMarker.position=myPos;meCircle.setCenter(myPos);meCircle.setRadius(acc)}
+  if(centerNext){centerNext=false;map.panTo(myPos);if(map.getZoom()<13)map.setZoom(13)}
+  if(first&&!sheet.hidden&&sheet.dataset.view==='place')showPlace(sheet.dataset.id);
+}
+function onPosErr(e){
+  if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;
+  const b=$('locbtn');b.classList.remove('wait');
+  if(myPos)return;
+  b.classList.remove('on');
+  if(e.code===1)note('אין הרשאה למיקום. באייפון: הגדרות ← פרטיות ואבטחה ← שירותי מיקום ← אתרים של Safari ← "בזמן השימוש באפליקציה", ואז לנסות שוב.',10000);
+  else note('לא הצלחתי למצוא את המיקום שלך. נסי שוב בעוד רגע.');
+}
+$('locbtn').onclick=locate;
+
 function focus(p){if(!map||!p)return;map.panTo({lat:p.lat,lng:p.lng});if(map.getZoom()<15)map.setZoom(15)}
 
 function refresh(){
@@ -268,7 +303,7 @@ function showPlace(id,confirmDel){
   const srcU=safeUrl(p.srcUrl);
   const stars=[1,2,3,4,5].map(n=>isAdmin?`<button data-s="${n}" class="${n<=(p.stars||0)?'on':''}" aria-label="${n} כוכבים">★</button>`:`<span class="${n<=(p.stars||0)?'on':''}">★</span>`).join('');
   open('place',`<div class="sh"><h2>${esc(p.name)}</h2><button class="x" data-a="close" aria-label="סגירה">✕</button></div>
-  <p class="sub">${esc([p.address,p.city].filter(Boolean).join(' · '))}</p>
+  <p class="sub">${esc([p.address,p.city,distTxt(p)].filter(Boolean).join(' · '))}</p>
   ${isAdmin?`<div class="eat"><label class="tog"><input type="checkbox" id="eaten" ${p.eaten?'checked':''}> אכלתי שם</label><div class="stars" id="stars">${stars}</div></div>`
     :(p.eaten?`<div class="eat"><span class="tog">אכלתי שם</span><div class="stars" aria-label="${p.stars||0} כוכבים">${stars}</div></div>`:'')}
   <dl style="margin:0">
@@ -289,7 +324,7 @@ function showList(){
   const cities=Object.keys(by).sort((a,b)=>by[b].length-by[a].length||a.localeCompare(b,'he'));
   open('list',`<div class="sh"><h2>הרשימה</h2><button class="x" data-a="close" aria-label="סגירה">✕</button></div>
   <input class="inp" id="q" placeholder="חיפוש לפי שם, עיר או מנה" style="margin-top:10px">
-  <div id="lst">${cities.map(c=>`<div class="city">${esc(c)}<small>${by[c].length}</small></div>`+by[c].map(p=>`<button class="item" data-a="go" data-id="${esc(p.id)}" data-t="${esc((p.name+' '+(p.city||'')+' '+(p.dish||'')).toLowerCase())}"><span class="dot ${p.eaten?'e':''}"></span><div>${esc(p.name)}<small>${esc(p.dish||SRC[p.srcType]||'')}</small></div>${p.stars?`<span class="st">${'★'.repeat(p.stars)}</span>`:''}</button>`).join('')).join('')||'<p class="sub">אין מקומות בסינון הזה.</p>'}</div>
+  <div id="lst">${cities.map(c=>`<div class="city">${esc(c)}<small>${by[c].length}</small></div>`+by[c].map(p=>`<button class="item" data-a="go" data-id="${esc(p.id)}" data-t="${esc((p.name+' '+(p.city||'')+' '+(p.dish||'')).toLowerCase())}"><span class="dot ${p.eaten?'e':''}"></span><div>${esc(p.name)}<small>${esc([p.dish||SRC[p.srcType]||'',distTxt(p)].filter(Boolean).join(' · '))}</small></div>${p.stars?`<span class="st">${'★'.repeat(p.stars)}</span>`:''}</button>`).join('')).join('')||'<p class="sub">אין מקומות בסינון הזה.</p>'}</div>
   <div class="acts"><button class="btn" data-a="share">שיתוף המפה</button>${isAdmin?'<button class="btn" data-a="import">ייבוא רשימה מהטלפון</button>':''}</div>`);
   $('q').oninput=e=>{const q=e.target.value.trim().toLowerCase();for(const el of $('lst').querySelectorAll('.item'))el.hidden=!!q&&!el.dataset.t.includes(q)};
 }
@@ -308,7 +343,7 @@ function showForm(id){
   if(id)draft={...blank(),...get(id)};else if(!draft)draft=blank();
   const d=draft,hasLoc=d.lat!=null;
   open('form',`<div class="sh"><h2>${d.id?'עריכת מקום':'מקום חדש'}</h2><button class="x" data-a="close" aria-label="סגירה">✕</button></div>
-  <div class="box"><h3>${d.id?'החלפת המקום בגוגל':'חיפוש בגוגל'}</h3><input class="inp" id="gq" type="search" placeholder="שם המקום, אפשר גם עם העיר" autocomplete="off" enterkeyhint="search"><div id="gres"></div><p>אפשר גם ללחוץ על מסעדה במפה עצמה. (גרסה 4)</p></div>
+  <div class="box"><h3>${d.id?'החלפת המקום בגוגל':'חיפוש בגוגל'}</h3><input class="inp" id="gq" type="search" placeholder="שם המקום, אפשר גם עם העיר" autocomplete="off" enterkeyhint="search"><div id="gres"></div><p>אפשר גם ללחוץ על מסעדה במפה עצמה. (גרסה 5)</p></div>
   <form id="pf">
   <label class="f">שם המקום *<input class="inp" id="f_name" required value="${esc(d.name)}"></label>
   <label class="f">עיר *<input class="inp" id="f_city" required value="${esc(d.city)}" list="cl"></label>
